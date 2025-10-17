@@ -1,0 +1,1933 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Solicitud de Vuelo - UTM Valle del Cauca</title>
+<!-- Font Awesome Icons -->
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+<!-- Leaflet CSS -->
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+<style>
+  /* ---------- Ajustes generales ---------- */
+  :root{
+    --phone-w: 390px;   /* iPhone 14/15 */
+    --phone-h: 844px;
+    --radius: 52px;     /* redondeo del vidrio */
+    --bezel: 14px;      /* grosor del marco negro */
+    --bg:#f8fafc;       /* FONDO BLANCO */
+    
+    /* Colores UTM - Modo Claro */
+    --primary: #157a6e;
+    --primary-dark: #080808;
+    --secondary: #157a6e;
+    --success: #10b981;
+    --warning: #f59e0b;
+    --danger: #ef4444;
+    --bg-card: #ffffff;     /* FONDO TARJETAS BLANCO */
+    --text-light: #ffffff;  /* Para texto sobre fondos oscuros */
+    --text-dark: #1e293b;   /* TEXTO PRINCIPAL OSCURO */
+    --text-muted: #64748b;  /* TEXTO SECUNDARIO */
+    --border: #e2e8f0;      /* BORDES CLAROS */
+    --shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+  }
+  html,body{height:100%;margin:0;background:#f1f5f9;font-family:'Inter',system-ui,-apple-system,Segoe UI,Roboto,sans-serif;color:var(--text-dark);}
+  body{display:grid;place-items:center;overflow:hidden;}
+
+  /* Cargar fuente Inter */
+  @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap');
+
+  /* ---------- Escena con fondo suave ---------- */
+  .stage{
+    width:100vw;height:100vh;display:grid;place-items:center;
+    background: linear-gradient(135deg, #e2e8f0 0%, #f1f5f9 50%, #f8fafc 100%);
+  }
+
+  /* Contenedor que escala el teléfono para llenar la ventana sin deformar */
+  .scaler{transform-origin:center; will-change:transform;}
+
+  /* ---------- Marco del iPhone ---------- */
+ .phone{
+    position:relative;
+    width: calc(var(--phone-w) + var(--bezel)*2);
+    height: calc(var(--phone-h) + var(--bezel)*2);
+    background:#000;
+    border-radius: calc(var(--radius) + var(--bezel));
+    box-shadow: 0 30px 80px rgba(0,0,0,.55), 0 0 0 2px rgba(255,255,255,.06) inset;
+    display:grid;place-items:center;
+  }
+
+  /* Vidrio/pantalla visible - FONDO BLANCO */
+  .screen{
+    position:relative; 
+    overflow:hidden;
+    width: var(--phone-w); 
+    height: var(--phone-h);
+    border-radius: var(--radius); 
+    background:#ffffff; /* PANTALLA BLANCA */
+    display: flex;
+    flex-direction: column;
+  }
+
+  /* Notch (estilo isla dinámica) */
+  .notch{
+    position:absolute; 
+    top:10px; 
+    left:50%; 
+    transform:translateX(-50%);
+    width:132px; 
+    height:36px; 
+    background:#000; 
+    border-radius:22px;
+    box-shadow:0 1px 0 rgba(255,255,255,.1) inset; 
+    z-index:1000;
+  }
+
+  /* ---------- App Container ---------- */
+  .app-container {
+    flex: 1;
+    width: 100%;
+    background: #ffffff; /* FONDO BLANCO */
+    overflow-y: auto;
+    padding: 15px;
+    padding-top: 50px; /* Espacio para el notch */
+    margin: 0;
+  }
+
+  .app-header {
+    text-align: center;
+    margin-bottom: 1rem;
+  }
+
+  .app-header h1 {
+    font-size: 1.4rem;
+    font-weight: 800;
+    background: linear-gradient(135deg, #0b0b0b, #030303);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    margin-bottom: 0.3rem;
+  }
+
+  .app-header p {
+    color: var(--text-muted);
+    font-size: 0.8rem;
+  }
+
+  /* Logo/Imagen del Login - AHORA DEBAJO DEL HEADER */
+  .login-logo {
+    text-align: center;
+    margin-bottom: 1.5rem;
+  }
+
+  .logo-image {
+    width: 100px;
+    height: 100px;
+    border-radius: 20px;
+    object-fit: cover;
+    border: 4px solid var(--primary);
+    box-shadow: var(--shadow);
+    margin-bottom: 0.5rem;
+  }
+
+  .logo-placeholder {
+    width: 100px;
+    height: 100px;
+    border-radius: 20px;
+    background: linear-gradient(135deg, var(--primary), var(--secondary));
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin: 0 auto 0.5rem auto;
+    color: white;
+    font-size: 2.5rem;
+    border: 4px solid var(--primary);
+    box-shadow: var(--shadow);
+  }
+
+  .logo-subtitle {
+    color: var(--text-muted);
+    font-size: 0.75rem;
+    margin-top: 0.5rem;
+  }
+
+  .auth-container, .form-container {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 1.2rem;
+    box-shadow: var(--shadow);
+    margin: 0 auto;
+    max-width: 100%;
+  }
+
+  .auth-step, .form-step {
+    display: none;
+    animation: fadeIn 0.5s ease;
+  }
+
+  .auth-step.active, .form-step.active {
+    display: block;
+  }
+
+  @keyframes fadeIn {
+    from { opacity: 0; transform: translateY(10px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  .step-indicator {
+    display: flex;
+    justify-content: space-between;
+    margin-bottom: 1.5rem;
+    position: relative;
+    padding: 0 10px;
+  }
+
+  .step-indicator::before {
+    content: '';
+    position: absolute;
+    top: 50%;
+    left: 20px;
+    right: 20px;
+    height: 2px;
+    background: var(--border);
+    transform: translateY(-50%);
+    z-index: 1;
+  }
+
+  .step {
+    width: 26px;
+    height: 26px;
+    border-radius: 50%;
+    background: var(--bg-card);
+    border: 2px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.65rem;
+    font-weight: 700;
+    color: var(--text-muted);
+    position: relative;
+    z-index: 2;
+    transition: all 0.3s ease;
+  }
+
+  .step.active {
+    background: var(--primary);
+    border-color: var(--primary);
+    color: white;
+  }
+
+  .step.completed {
+    background: var(--success);
+    border-color: var(--success);
+    color: white;
+  }
+
+  .form-group {
+    margin-bottom: 1rem;
+  }
+
+  .form-group label {
+    display: block;
+    margin-bottom: 0.4rem;
+    font-weight: 600;
+    color: var(--text-dark);
+    font-size: 0.75rem;
+  }
+
+  .form-group input,
+  .form-group select,
+  .form-group textarea {
+    width: 100%;
+    padding: 0.7rem;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: #ffffff;
+    color: var(--text-dark);
+    font-size: 0.8rem;
+    transition: all 0.3s ease;
+    font-family: inherit;
+    box-shadow: 0 1px 2px rgba(0,0,0,0.05);
+  }
+
+  .form-group input:focus,
+  .form-group select:focus,
+  .form-group textarea:focus {
+    outline: none;
+    border-color: var(--primary);
+    box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.1);
+  }
+
+  .form-group input::placeholder {
+    color: var(--text-muted);
+    font-size: 0.8rem;
+  }
+
+  .btn {
+    padding: 0.7rem 1rem;
+    border: none;
+    border-radius: 8px;
+    font-size: 0.8rem;
+    font-weight: 700;
+    cursor: pointer;
+    transition: all 0.3s ease;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.4rem;
+    box-shadow: var(--shadow);
+  }
+
+  .btn-primary {
+    background: linear-gradient(135deg, var(--primary), var(--secondary));
+    color: white;
+  }
+
+  .btn-primary:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 8px 20px rgba(37, 99, 235, 0.2);
+  }
+
+  .btn-secondary {
+    background: #ffffff;
+    color: var(--text-dark);
+    border: 1px solid var(--border);
+  }
+
+  .btn-secondary:hover {
+    background: #f8fafc;
+    border-color: var(--primary);
+  }
+
+  .btn-full {
+    width: 100%;
+  }
+
+  .form-actions, .auth-actions {
+    display: flex;
+    gap: 0.6rem;
+    margin-top: 1.2rem;
+  }
+
+  .error-message {
+    color: var(--danger);
+    font-size: 0.7rem;
+    margin-top: 0.3rem;
+    display: none;
+  }
+
+  .success-message {
+    background: rgba(16, 185, 129, 0.1);
+    border: 1px solid var(--success);
+    border-radius: 8px;
+    padding: 1rem;
+    text-align: center;
+    margin-bottom: 1rem;
+  }
+
+  .success-message h3 {
+    color: var(--success);
+    margin-bottom: 0.3rem;
+    font-size: 0.9rem;
+  }
+
+  .drone-type-selector {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0.6rem;
+    margin-top: 0.8rem;
+  }
+
+  .drone-type {
+    border: 2px solid var(--border);
+    border-radius: 8px;
+    padding: 0.6rem;
+    text-align: center;
+    cursor: pointer;
+    transition: all 0.3s ease;
+    font-size: 0.75rem;
+    background: #ffffff;
+    color: var(--text-dark);
+  }
+
+  .drone-type.selected {
+    border-color: var(--primary);
+    background: rgba(37, 99, 235, 0.05);
+    color: var(--primary);
+  }
+
+  .drone-type:hover {
+    border-color: var(--primary);
+  }
+
+  .drone-type-icon {
+    font-size: 1.3rem;
+    margin-bottom: 0.2rem;
+    color: var(--primary);
+  }
+
+  .auth-link {
+    text-align: center;
+    margin-top: 1.2rem;
+    color: var(--text-muted);
+    font-size: 0.75rem;
+  }
+
+  .auth-link a {
+    color: var(--primary);
+    text-decoration: none;
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  .auth-link a:hover {
+    text-decoration: underline;
+  }
+
+  .user-info {
+    background: rgba(16, 185, 129, 0.1);
+    border: 1px solid var(--success);
+    border-radius: 8px;
+    padding: 0.8rem;
+    margin-bottom: 1rem;
+    text-align: center;
+  }
+
+  .user-info p {
+    margin: 0;
+    font-size: 0.8rem;
+    color: var(--success);
+  }
+
+  /* ---------- ESTILOS DEL MAPA ---------- */
+  .map-container {
+    height: 250px;
+    border-radius: 8px;
+    overflow: hidden;
+    border: 1px solid var(--border);
+    margin-bottom: 1rem;
+    position: relative;
+  }
+
+  #flightMap {
+    height: 100%;
+    width: 100%;
+  }
+
+  .map-controls {
+    position: absolute;
+    top: 10px;
+    right: 10px;
+    z-index: 1000;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+  }
+
+  .map-btn {
+    background: white;
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 6px 8px;
+    font-size: 0.7rem;
+    cursor: pointer;
+    box-shadow: var(--shadow);
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    transition: all 0.3s ease;
+  }
+
+  .map-btn:hover {
+    background: var(--primary);
+    color: white;
+  }
+
+  .map-btn.active {
+    background: var(--primary);
+    color: white;
+    border-color: var(--primary);
+  }
+
+  .map-instructions {
+    background: rgba(255, 255, 255, 0.9);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 8px;
+    font-size: 0.7rem;
+    color: var(--text-dark);
+    margin-bottom: 0.5rem;
+    text-align: center;
+  }
+
+  .coordinates-display {
+    background: rgba(255, 255, 255, 0.9);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 6px;
+    font-size: 0.65rem;
+    color: var(--text-dark);
+    margin-top: 0.5rem;
+    max-height: 80px;
+    overflow-y: auto;
+    font-family: monospace;
+  }
+
+  /* ---------- ALERTAS NATIVAS DEL MÓVIL - MODO CLARO ---------- */
+  .mobile-alert {
+    position: fixed;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    background: #ffffff;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 1.5rem;
+    max-width: 300px;
+    width: 85%;
+    z-index: 10000;
+    box-shadow: 0 20px 60px rgba(0,0,0,0.15);
+    animation: alertSlideIn 0.3s ease;
+  }
+
+  @keyframes alertSlideIn {
+    from { opacity: 0; transform: translate(-50%, -60%); }
+    to { opacity: 1; transform: translate(-50%, -50%); }
+  }
+
+  .alert-overlay {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    background: rgba(0, 0, 0, 0.5);
+    z-index: 9999;
+    animation: fadeIn 0.3s ease;
+  }
+
+  .alert-icon {
+    font-size: 2rem;
+    text-align: center;
+    margin-bottom: 1rem;
+  }
+
+  .alert-icon.success {
+    color: var(--success);
+  }
+
+  .alert-icon.error {
+    color: var(--danger);
+  }
+
+  .alert-icon.warning {
+    color: var(--warning);
+  }
+
+  .alert-icon.info {
+    color: var(--primary);
+  }
+
+  .alert-title {
+    font-size: 1rem;
+    font-weight: 700;
+    text-align: center;
+    margin-bottom: 0.5rem;
+    color: var(--text-dark);
+  }
+
+  .alert-message {
+    font-size: 0.8rem;
+    text-align: center;
+    color: var(--text-muted);
+    margin-bottom: 1.5rem;
+    line-height: 1.4;
+  }
+
+  .alert-actions {
+    display: flex;
+    gap: 0.5rem;
+  }
+
+  .alert-btn {
+    flex: 1;
+    padding: 0.7rem;
+    border: none;
+    border-radius: 8px;
+    font-size: 0.8rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.2s ease;
+  }
+
+  .alert-btn-primary {
+    background: var(--primary);
+    color: white;
+  }
+
+  .alert-btn-secondary {
+    background: #ffffff;
+    color: var(--text-dark);
+    border: 1px solid var(--border);
+  }
+
+  .alert-btn:hover {
+    transform: translateY(-1px);
+  }
+
+  /* ---------- UI de control ---------- */
+  .controls{
+    position:absolute; bottom:-64px; display:flex; gap:10px; opacity:.95; user-select:none;
+  }
+  .btn-control{
+    background:#ffffff;border:1px solid #e2e8f0;color:#1e293b;
+    padding:8px 12px;border-radius:8px;cursor:pointer;
+    font-size: 0.75rem;
+    box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+  }
+  .btn-control:active{ transform:translateY(1px); }
+  .hint{ position:absolute; bottom:-100px; left:50%; transform:translateX(-50%); opacity:.7; font-size:11px; color:#64748b; }
+
+  /* Scrollbar personalizado */
+  .app-container::-webkit-scrollbar {
+    width: 4px;
+  }
+
+  .app-container::-webkit-scrollbar-track {
+    background: #f1f5f9;
+    border-radius: 2px;
+  }
+
+  .app-container::-webkit-scrollbar-thumb {
+    background: var(--primary);
+    border-radius: 2px;
+  }
+
+  /* Mejorar el scroll en móviles */
+  .app-container {
+    -webkit-overflow-scrolling: touch;
+  }
+
+  /* Asegurar que no haya desbordamiento */
+  * {
+    box-sizing: border-box;
+  }
+
+  /* ---------- Responsive: oculta controles en móviles ---------- */
+  @media (max-height: 760px){
+    .controls,.hint{ display:none; }
+  }
+
+  /* Estilos para la confirmación mejorada */
+  .confirmation-details {
+    background: #f8fafc;
+    border-radius: 8px;
+    padding: 1rem;
+    margin-top: 0.5rem;
+  }
+
+  .confirmation-item {
+    display: flex;
+    justify-content: space-between;
+    margin-bottom: 0.5rem;
+    font-size: 0.75rem;
+  }
+
+  .confirmation-label {
+    font-weight: 600;
+    color: var(--text-dark);
+  }
+
+  .confirmation-value {
+    color: var(--text-muted);
+    text-align: right;
+  }
+
+  .confirmation-section {
+    margin-bottom: 1rem;
+    padding-bottom: 1rem;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .confirmation-section:last-child {
+    border-bottom: none;
+    margin-bottom: 0;
+  }
+   .login-logo {
+  text-align: center;
+  margin-bottom: 1.5rem;
+}
+
+.login-logo img {
+  width: 160px; /* Aumenté de 140px a 160px */
+  height: 160px; /* Aumenté de 140px a 160px */
+  border-radius: 20px;
+  object-fit: cover;
+  border: none; /* QUITÉ el borde azul */
+  box-shadow: var(--shadow);
+  margin-bottom: 0.5rem;
+  display: block;
+  margin-left: auto;
+  margin-right: auto;
+  transition: transform 0.3s ease; /* Agregué una transición suave */
+}
+
+.login-logo img:hover {
+  transform: scale(1.05); /* Efecto sutil al pasar el mouse */
+}
+
+.logo-subtitle {
+  color: var(--text-muted);
+  font-size: 0.75rem;
+  margin-top: 0.5rem;
+}
+</style>
+</head>
+<body>
+  <div class="stage">
+    <div class="scaler" id="scaler">
+      <div class="phone">
+        <div class="screen" id="screen">
+          <div class="notch"></div>
+          
+          <!-- App de Solicitud de Vuelo -->
+          <div class="app-container">
+            <div class="app-header">
+              <h1><i class=""></i> Gobernación del Valle del Cauca</h1>
+              <p>Sistema de Gestión de UAS</p>
+            </div>
+
+            <!-- Logo/Imagen AHORA DEBAJO DEL HEADER -->
+            <div class="login-logo">
+              <img src="https://tse4.mm.bing.net/th/id/OIP.4-5LyB8h6BpfLblZ0_WiDAHaHa?cb=12&rs=1&pid=ImgDetMain&o=7&rm=3" alt="Gobernación del Valle del Cauca" onerror="handleImageError(this)">
+              <p class="logo-subtitle">Secretaría de Seguridad</p>
+            </div>
+
+            <!-- Pantalla de Login -->
+            <div class="auth-container" id="authContainer">
+              <div class="auth-step active" id="loginStep">
+                <h3 style="margin-bottom: 1rem; text-align: center; font-size: 1rem; color: var(--text-dark);">
+                  <i class="fas fa-sign-in-alt"></i> Iniciar Sesión
+                </h3>
+                
+                <div class="form-group">
+                  <label for="loginEmail"><i class="fas fa-envelope"></i> Correo Electrónico</label>
+                  <input type="email" id="loginEmail" placeholder="tu@email.com">
+                  <div class="error-message" id="loginEmailError"></div>
+                </div>
+
+                <div class="form-group">
+                  <label for="loginPassword"><i class="fas fa-lock"></i> Contraseña</label>
+                  <input type="password" id="loginPassword" placeholder="Ingresa tu contraseña">
+                  <div class="error-message" id="loginPasswordError"></div>
+                </div>
+
+                <div class="auth-actions">
+                  <button class="btn btn-primary btn-full" onclick="login()">
+                    <i class="fas fa-sign-in-alt"></i> Iniciar Sesión
+                  </button>
+                </div>
+
+                <div class="auth-link">
+                  ¿No tienes cuenta? <a onclick="showRegister()">Regístrate aquí</a>
+                </div>
+
+                <div class="auth-link" style="margin-top: 0.5rem;">
+                  <a onclick="showDemoAccounts()"><i class=""></i> </a>
+                </div>
+              </div>
+
+              <!-- Pantalla de Registro -->
+              <div class="auth-step" id="registerStep">
+                <h3 style="margin-bottom: 1rem; text-align: center; font-size: 1rem; color: var(--text-dark);">
+                  <i class="fas fa-user-plus"></i> Crear Cuenta
+                </h3>
+                
+                <div class="form-group">
+                  <label for="regName"><i class="fas fa-user"></i> Nombre Completo</label>
+                  <input type="text" id="regName" placeholder="Ingresa tu nombre completo">
+                  <div class="error-message" id="regNameError"></div>
+                </div>
+
+                <div class="form-group">
+                  <label for="regEmail"><i class="fas fa-envelope"></i> Correo Electrónico</label>
+                  <input type="email" id="regEmail" placeholder="tu@email.com">
+                  <div class="error-message" id="regEmailError"></div>
+                </div>
+
+                <div class="form-group">
+                  <label for="regPhone"><i class="fas fa-phone"></i> Teléfono</label>
+                  <input type="tel" id="regPhone" placeholder="+57 300 123 4567">
+                  <div class="error-message" id="regPhoneError"></div>
+                </div>
+
+                <div class="form-group">
+                  <label for="regId"><i class="fas fa-id-card"></i> Número de Identificación</label>
+                  <input type="text" id="regId" placeholder="Cédula o NIT">
+                  <div class="error-message" id="regIdError"></div>
+                </div>
+
+                <div class="form-group">
+                  <label for="regPassword"><i class="fas fa-lock"></i> Contraseña</label>
+                  <input type="password" id="regPassword" placeholder="Crea una contraseña segura">
+                  <div class="error-message" id="regPasswordError"></div>
+                </div>
+
+                <div class="form-group">
+                  <label for="regConfirmPassword"><i class="fas fa-lock"></i> Confirmar Contraseña</label>
+                  <input type="password" id="regConfirmPassword" placeholder="Repite tu contraseña">
+                  <div class="error-message" id="regConfirmPasswordError"></div>
+                </div>
+
+                <div class="auth-actions">
+                  <button class="btn btn-secondary" onclick="showLogin()">
+                    <i class="fas fa-arrow-left"></i> Atrás
+                  </button>
+                  <button class="btn btn-primary" onclick="register()">
+                    <i class="fas fa-user-plus"></i> Crear Cuenta
+                  </button>
+                </div>
+              </div>
+
+              <!-- Cuentas de Demo -->
+              <div class="auth-step" id="demoStep">
+                <h3 style="margin-bottom: 1rem; text-align: center; font-size: 1rem; color: var(--text-dark);">
+                  <i class="fas fa-users-cog"></i> Cuentas de Demostración
+                </h3>
+                
+                <div style="background: #f8fafc; border: 1px solid var(--border); border-radius: 8px; padding: 1rem; margin-bottom: 1rem;">
+                  <div style="font-size: 0.8rem; margin-bottom: 0.5rem; color: var(--text-dark);">
+                    <strong><i class="fas fa-user"></i> Operador Básico</strong>
+                  </div>
+                  <div style="font-size: 0.75rem; color: var(--text-muted);"><i class="fas fa-envelope"></i> Email: operador@utmvalle.com</div>
+                  <div style="font-size: 0.75rem; color: var(--text-muted);"><i class="fas fa-key"></i> Contraseña: drone123</div>
+                </div>
+
+                <div style="background: #f8fafc; border: 1px solid var(--border); border-radius: 8px; padding: 1rem; margin-bottom: 1rem;">
+                  <div style="font-size: 0.8rem; margin-bottom: 0.5rem; color: var(--text-dark);">
+                    <strong><i class="fas fa-building"></i> Empresa Logística</strong>
+                  </div>
+                  <div style="font-size: 0.75rem; color: var(--text-muted);"><i class="fas fa-envelope"></i> Email: logistica@empresa.com</div>
+                  <div style="font-size: 0.75rem; color: var(--text-muted);"><i class="fas fa-key"></i> Contraseña: delivery2024</div>
+                </div>
+
+                <div style="background: #f8fafc; border: 1px solid var(--border); border-radius: 8px; padding: 1rem;">
+                  <div style="font-size: 0.8rem; margin-bottom: 0.5rem; color: var(--text-dark);">
+                    <strong><i class="fas fa-user-shield"></i> Administrador</strong>
+                  </div>
+                  <div style="font-size: 0.75rem; color: var(--text-muted);"><i class="fas fa-envelope"></i> Email: admin@utmvalle.com</div>
+                  <div style="font-size: 0.75rem; color: var(--text-muted);"><i class="fas fa-key"></i> Contraseña: utm2024</div>
+                </div>
+
+                <div class="auth-actions" style="margin-top: 1.5rem;">
+                  <button class="btn btn-secondary btn-full" onclick="showLogin()">
+                    <i class="fas fa-arrow-left"></i> Volver al Login
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <!-- Formulario de Solicitud (oculto inicialmente) -->
+            <div class="form-container" id="formContainer" style="display: none;">
+              <div class="user-info">
+                <p><i class="fas fa-user-circle"></i> Hola, <span id="userName">Usuario</span></p>
+                <button class="btn btn-secondary" onclick="logout()" style="padding: 0.3rem 0.6rem; font-size: 0.7rem; margin-top: 0.3rem;">
+                  <i class="fas fa-sign-out-alt"></i> Cerrar Sesión
+                </button>
+              </div>
+
+              <!-- Paso 1: Información del Dron -->
+              <div class="form-step active" id="step1">
+                <div class="step-indicator">
+                  <div class="step active">1</div>
+                  <div class="step">2</div>
+                  <div class="step">3</div>
+                  <div class="step">4</div>
+                </div>
+
+                <h3 style="margin-bottom: 1rem; text-align: center; font-size: 1rem; color: var(--text-dark);">
+                  <i class="fas fa-drone"></i> Información del Dron
+                </h3>
+                
+                <div class="form-group">
+                  <label for="droneModel"><i class="fas fa-microchip"></i> Modelo del Dron</label>
+                  <input type="text" id="droneModel" placeholder="DJI Mavic 3, Autel Evo, etc.">
+                </div>
+
+                <div class="form-group">
+                  <label for="droneSerial"><i class="fas fa-barcode"></i> Número de Serie</label>
+                  <input type="text" id="droneSerial" placeholder="SN-123456789">
+                </div>
+
+                <div class="form-group">
+                  <label><i class="fas fa-tasks"></i> Tipo de Operación</label>
+                  <div class="drone-type-selector">
+                    <div class="drone-type" onclick="selectDroneType('commercial')">
+                      <div class="drone-type-icon"><i class="fas fa-briefcase"></i></div>
+                      <div>Comercial</div>
+                    </div>
+                    <div class="drone-type" onclick="selectDroneType('delivery')">
+                      <div class="drone-type-icon"><i class="fas fa-shipping-fast"></i></div>
+                      <div>Delivery</div>
+                    </div>
+                    <div class="drone-type" onclick="selectDroneType('surveillance')">
+                      <div class="drone-type-icon"><i class="fas fa-eye"></i></div>
+                      <div>Vigilancia</div>
+                    </div>
+                    <div class="drone-type" onclick="selectDroneType('recreational')">
+                      <div class="drone-type-icon"><i class="fas fa-gamepad"></i></div>
+                      <div>Recreativo</div>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="form-group">
+                  <label for="droneWeight"><i class="fas fa-weight-hanging"></i> Peso del UAS (gramos)</label>
+                  <input type="number" id="droneWeight" placeholder="0.5" step="0.1" min="0">
+                </div>
+
+                <div class="form-actions">
+                  <button class="btn btn-primary btn-full" onclick="nextStep(2)">
+                    <i class="fas fa-arrow-right"></i> Continuar
+                  </button>
+                </div>
+              </div>
+
+              <!-- Paso 2: Detalles del Vuelo CON MAPA -->
+              <div class="form-step" id="step2">
+                <div class="step-indicator">
+                  <div class="step completed"><i class="fas fa-check"></i></div>
+                  <div class="step active">2</div>
+                  <div class="step">3</div>
+                  <div class="step">4</div>
+                </div>
+
+                <h3 style="margin-bottom: 1rem; text-align: center; font-size: 1rem; color: var(--text-dark);">
+                  <i class="fas fa-route"></i> Detalles del Vuelo
+                </h3>
+                
+                <div class="form-group">
+                  <label for="flightDate"><i class="fas fa-calendar-alt"></i> Fecha del Vuelo</label>
+                  <input type="date" id="flightDate">
+                </div>
+
+                <div class="form-group">
+                  <label for="startTime"><i class="fas fa-clock"></i> Hora de Inicio</label>
+                  <input type="time" id="startTime">
+                </div>
+
+                <div class="form-group">
+                  <label for="endTime"><i class="fas fa-clock"></i> Hora de Finalización</label>
+                  <input type="time" id="endTime">
+                </div>
+
+                <!-- Mapa para dibujar polígonos -->
+                <div class="form-group">
+                  <label><i class="fas fa-draw-polygon"></i> Área de Vuelo (Dibuja el polígono)</label>
+                  <div class="map-instructions">
+                    <i class="fas fa-info-circle"></i> Haz clic en "Dibujar" y luego en el mapa para crear el polígono
+                  </div>
+                  <div class="map-container">
+                    <div id="flightMap"></div>
+                    <div class="map-controls">
+                      <button class="map-btn" id="drawPolygonBtn" onclick="toggleDrawPolygon()">
+                        <i class="fas fa-draw-polygon"></i> Dibujar
+                      </button>
+                      <button class="map-btn" id="clearPolygonBtn" onclick="clearPolygon()">
+                        <i class="fas fa-trash"></i> Limpiar
+                      </button>
+                    </div>
+                  </div>
+                  <div class="coordinates-display" id="coordinatesDisplay">
+                    Haz clic en "Dibujar" y luego en el mapa para definir el área de vuelo
+                  </div>
+                </div>
+
+                <div class="form-group">
+                  <label for="flightPurpose"><i class="fas fa-file-alt"></i> Propósito del Vuelo</label>
+                  <textarea id="flightPurpose" rows="2" placeholder="Describe el propósito de tu vuelo..."></textarea>
+                </div>
+
+                <div class="form-actions">
+                  <button class="btn btn-secondary" onclick="prevStep(1)">
+                    <i class="fas fa-arrow-left"></i> Atrás
+                  </button>
+                  <button class="btn btn-primary" onclick="nextStep(3)">
+                    <i class="fas fa-arrow-right"></i> Continuar
+                  </button>
+                </div>
+              </div>
+
+              <!-- Paso 3: Confirmación MEJORADA -->
+              <div class="form-step" id="step3">
+                <div class="step-indicator">
+                  <div class="step completed"><i class="fas fa-check"></i></div>
+                  <div class="step completed"><i class="fas fa-check"></i></div>
+                  <div class="step active">3</div>
+                  <div class="step">4</div>
+                </div>
+
+                <h3 style="margin-bottom: 1rem; text-align: center; font-size: 1rem; color: var(--text-dark);">
+                  <i class="fas fa-clipboard-check"></i> Confirmación de Solicitud
+                </h3>
+                
+                <div class="success-message">
+                  <h3><i class="fas fa-check-circle"></i> Información Verificada</h3>
+                  <p style="font-size: 0.7rem;">Revisa que todos los datos de tu operación sean correctos</p>
+                </div>
+
+                <!-- Información del Dron -->
+                <div class="confirmation-section">
+                  <h4 style="font-size: 0.8rem; color: var(--text-dark); margin-bottom: 0.5rem;">
+                    <i class="fas fa-drone"></i> Información del Dron
+                  </h4>
+                  <div class="confirmation-details">
+                    <div class="confirmation-item">
+                      <span class="confirmation-label">Modelo:</span>
+                      <span class="confirmation-value" id="confirmModel">-</span>
+                    </div>
+                    <div class="confirmation-item">
+                      <span class="confirmation-label">Número de Serie:</span>
+                      <span class="confirmation-value" id="confirmSerial">-</span>
+                    </div>
+                    <div class="confirmation-item">
+                      <span class="confirmation-label">Tipo de Operación:</span>
+                      <span class="confirmation-value" id="confirmType">-</span>
+                    </div>
+                    <div class="confirmation-item">
+                      <span class="confirmation-label">Peso:</span>
+                      <span class="confirmation-value" id="confirmWeight">-</span>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Detalles del Vuelo -->
+                <div class="confirmation-section">
+                  <h4 style="font-size: 0.8rem; color: var(--text-dark); margin-bottom: 0.5rem;">
+                    <i class="fas fa-route"></i> Detalles del Vuelo
+                  </h4>
+                  <div class="confirmation-details">
+                    <div class="confirmation-item">
+                      <span class="confirmation-label">Fecha:</span>
+                      <span class="confirmation-value" id="confirmDate">-</span>
+                    </div>
+                    <div class="confirmation-item">
+                      <span class="confirmation-label">Horario:</span>
+                      <span class="confirmation-value" id="confirmTime">-</span>
+                    </div>
+                    <div class="confirmation-item">
+                      <span class="confirmation-label">Propósito:</span>
+                      <span class="confirmation-value" id="confirmPurpose">-</span>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Información del Área -->
+                <div class="confirmation-section">
+                  <h4 style="font-size: 0.8rem; color: var(--text-dark); margin-bottom: 0.5rem;">
+                    <i class="fas fa-draw-polygon"></i> Área de Vuelo
+                  </h4>
+                  <div class="confirmation-details">
+                    <div class="confirmation-item">
+                      <span class="confirmation-label">Estado:</span>
+                      <span class="confirmation-value" id="confirmAreaStatus">-</span>
+                    </div>
+                    <div class="confirmation-item">
+                      <span class="confirmation-label">Puntos definidos:</span>
+                      <span class="confirmation-value" id="confirmPoints">-</span>
+                    </div>
+                    <div class="confirmation-item">
+                      <span class="confirmation-label">Área aproximada:</span>
+                      <span class="confirmation-value" id="confirmArea">-</span>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Información del Operador -->
+                <div class="confirmation-section">
+                  <h4 style="font-size: 0.8rem; color: var(--text-dark); margin-bottom: 0.5rem;">
+                    <i class="fas fa-user"></i> Información del Operador
+                  </h4>
+                  <div class="confirmation-details">
+                    <div class="confirmation-item">
+                      <span class="confirmation-label">Nombre:</span>
+                      <span class="confirmation-value" id="confirmOperator">-</span>
+                    </div>
+                    <div class="confirmation-item">
+                      <span class="confirmation-label">Email:</span>
+                      <span class="confirmation-value" id="confirmEmail">-</span>
+                    </div>
+                    <div class="confirmation-item">
+                      <span class="confirmation-label">Identificación:</span>
+                      <span class="confirmation-value" id="confirmId">-</span>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="form-actions">
+                  <button class="btn btn-secondary" onclick="prevStep(2)">
+                    <i class="fas fa-arrow-left"></i> Atrás
+                  </button>
+                  <button class="btn btn-primary" onclick="submitFlightRequest()">
+                    <i class="fas fa-paper-plane"></i> Enviar Solicitud
+                  </button>
+                </div>
+              </div>
+
+              <!-- Paso 4: Éxito -->
+              <div class="form-step" id="step4">
+                <div style="text-align: center; padding: 1.5rem 0;">
+                  <div style="font-size: 2.5rem; margin-bottom: 0.8rem; color: var(--success);">
+                    <i class="fas fa-check-circle"></i>
+                  </div>
+                  <h3 style="margin-bottom: 0.8rem; color: var(--success); font-size: 1rem;">¡Solicitud Enviada!</h3>
+                  <p style="margin-bottom: 1.5rem; color: var(--text-muted); font-size: 0.75rem;">
+                    Tu solicitud ha sido registrada exitosamente. 
+                    Recibirás una confirmación por correo.
+                  </p>
+                  <div style="background: rgba(16, 185, 129, 0.1); border: 1px solid var(--success); border-radius: 8px; padding: 0.8rem; margin-bottom: 1.5rem; font-size: 0.75rem;">
+                    <strong>Número de Solicitud:</strong> 
+                    <div id="requestNumber" style="font-family: monospace; font-size: 0.9rem; margin-top: 0.3rem;"></div>
+                  </div>
+                  <button class="btn btn-primary" onclick="newRequest()">
+                    <i class="fas fa-plus"></i> Nueva Solicitud
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+        </div>
+
+<!-- Leaflet JS -->
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+<script>
+  // ========= VARIABLES GLOBALES DEL MAPA =========
+  let map = null;
+  let drawnPolygon = null;
+  let drawMode = false;
+  let polygonPoints = [];
+  let polygonLayer = null;
+  let mapInitialized = false;
+
+  // ========= INICIALIZACIÓN DEL MAPA =========
+  function initMap() {
+    if (mapInitialized) return;
+    
+    console.log("Inicializando mapa...");
+    
+    try {
+      // Centro en Cali, Valle del Cauca
+      map = L.map('flightMap').setView([3.4516, -76.5320], 12);
+      
+      // Capa base de OpenStreetMap
+      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        attribution: '© OpenStreetMap contributors',
+        maxZoom: 18
+      }).addTo(map);
+      
+      // Evento para dibujar polígonos
+      map.on('click', function(e) {
+        if (drawMode) {
+          addPolygonPoint(e.latlng);
+        }
+      });
+      
+      mapInitialized = true;
+      console.log("Mapa inicializado correctamente");
+      
+      // Forzar redibujado del mapa
+      setTimeout(() => {
+        if (map) {
+          map.invalidateSize();
+        }
+      }, 100);
+    } catch (error) {
+      console.error("Error al inicializar el mapa:", error);
+      showMobileAlert('Error', 'No se pudo cargar el mapa. Por favor recarga la página.', 'error');
+    }
+  }
+
+  // ========= FUNCIONES DE DIBUJO DE POLÍGONOS =========
+  function toggleDrawPolygon() {
+    if (!mapInitialized) {
+      showMobileAlert('Error', 'El mapa no se ha cargado correctamente. Por favor recarga la página.', 'error');
+      return;
+    }
+    
+    drawMode = !drawMode;
+    const drawBtn = document.getElementById('drawPolygonBtn');
+    
+    if (drawMode) {
+      drawBtn.classList.add('active');
+      drawBtn.innerHTML = '<i class="fas fa-stop"></i> Detener';
+      showMobileAlert('Modo Dibujo', 'Haz clic en el mapa para añadir puntos. Haz clic en el primer punto para cerrar el polígono.', 'info');
+    } else {
+      drawBtn.classList.remove('active');
+      drawBtn.innerHTML = '<i class="fas fa-draw-polygon"></i> Dibujar';
+      // Si hay suficientes puntos, completar el polígono
+      if (polygonPoints.length >= 3) {
+        completePolygon();
+      }
+    }
+    
+    updateCoordinatesDisplay();
+  }
+
+  function addPolygonPoint(latlng) {
+    if (!drawMode || !mapInitialized) return;
+    
+    polygonPoints.push(latlng);
+    
+    // Dibujar marcador para el punto
+    L.marker(latlng, {
+      icon: L.divIcon({
+        className: 'polygon-point',
+        html: '<div style="background: #2563eb; width: 8px; height: 8px; border-radius: 50%; border: 2px solid white;"></div>',
+        iconSize: [12, 12]
+      })
+    }).addTo(map);
+    
+    // Dibujar líneas entre puntos
+    if (polygonPoints.length > 1) {
+      if (polygonLayer) {
+        map.removeLayer(polygonLayer);
+      }
+      
+      polygonLayer = L.polyline(polygonPoints, {
+        color: '#2563eb',
+        weight: 3,
+        opacity: 0.7
+      }).addTo(map);
+    }
+    
+    // Verificar si se cerró el polígono (clic cerca del primer punto)
+    if (polygonPoints.length > 2) {
+      const firstPoint = polygonPoints[0];
+      const distance = map.distance(firstPoint, latlng);
+      
+      if (distance < 50) { // 50 metros de tolerancia
+        completePolygon();
+        return;
+      }
+    }
+    
+    updateCoordinatesDisplay();
+  }
+
+  function completePolygon() {
+    if (polygonPoints.length < 3) {
+      showMobileAlert('Polígono incompleto', 'Se necesitan al menos 3 puntos para formar un polígono', 'warning');
+      return;
+    }
+    
+    // Crear polígono cerrado
+    if (drawnPolygon) {
+      map.removeLayer(drawnPolygon);
+    }
+    
+    drawnPolygon = L.polygon(polygonPoints, {
+      color: '#2563eb',
+      weight: 2,
+      fillColor: '#2563eb',
+      fillOpacity: 0.2
+    }).addTo(map);
+    
+    // Calcular área
+    const area = L.GeometryUtil.geodesicArea(drawnPolygon.getLatLngs()[0]);
+    const areaHectares = (area / 10000).toFixed(2);
+    
+    // Mostrar área en el polígono
+    drawnPolygon.bindPopup(`Área: ${areaHectares} hectáreas`).openPopup();
+    
+    // Salir del modo dibujo
+    drawMode = false;
+    document.getElementById('drawPolygonBtn').classList.remove('active');
+    document.getElementById('drawPolygonBtn').innerHTML = '<i class="fas fa-draw-polygon"></i> Dibujar';
+    
+    showMobileAlert('Polígono completado', `Área definida: ${areaHectares} hectáreas`, 'success');
+    updateCoordinatesDisplay();
+  }
+
+  function clearPolygon() {
+    if (!mapInitialized) {
+      showMobileAlert('Error', 'El mapa no está listo', 'error');
+      return;
+    }
+    
+    // Limpiar todos los puntos y capas
+    polygonPoints = [];
+    drawMode = false;
+    
+    if (polygonLayer) {
+      map.removeLayer(polygonLayer);
+      polygonLayer = null;
+    }
+    
+    if (drawnPolygon) {
+      map.removeLayer(drawnPolygon);
+      drawnPolygon = null;
+    }
+    
+    // Limpiar marcadores
+    if (map) {
+      map.eachLayer(function(layer) {
+        if (layer instanceof L.Marker) {
+          map.removeLayer(layer);
+        }
+      });
+    }
+    
+    document.getElementById('drawPolygonBtn').classList.remove('active');
+    document.getElementById('drawPolygonBtn').innerHTML = '<i class="fas fa-draw-polygon"></i> Dibujar';
+    
+    updateCoordinatesDisplay();
+    showMobileAlert('Mapa limpiado', 'El área de vuelo ha sido eliminada. Puedes dibujar una nueva.', 'info');
+  }
+
+  function updateCoordinatesDisplay() {
+    const display = document.getElementById('coordinatesDisplay');
+    
+    if (polygonPoints.length === 0) {
+      display.textContent = 'Haz clic en "Dibujar" y luego en el mapa para definir el área de vuelo';
+      return;
+    }
+    
+    let coordinatesText = `Puntos definidos: ${polygonPoints.length}\n`;
+    
+    polygonPoints.forEach((point, index) => {
+      coordinatesText += `P${index + 1}: ${point.lat.toFixed(6)}, ${point.lng.toFixed(6)}\n`;
+    });
+    
+    if (drawnPolygon) {
+      const area = L.GeometryUtil.geodesicArea(drawnPolygon.getLatLngs()[0]);
+      const areaHectares = (area / 10000).toFixed(2);
+      coordinatesText += `\nÁrea: ${areaHectares} hectáreas (Polígono completado)`;
+    } else {
+      coordinatesText += `\nModo dibujo activo - Haz clic cerca del primer punto para cerrar el polígono`;
+    }
+    
+    display.textContent = coordinatesText;
+  }
+
+  function getPolygonCoordinates() {
+    if (!drawnPolygon) return null;
+    
+    return drawnPolygon.getLatLngs()[0].map(point => ({
+      lat: point.lat,
+      lng: point.lng
+    }));
+  }
+
+  function calculatePolygonArea() {
+    if (!drawnPolygon) return 0;
+    
+    const area = L.GeometryUtil.geodesicArea(drawnPolygon.getLatLngs()[0]);
+    return (area / 10000).toFixed(2); // Convertir a hectáreas
+  }
+
+  // ========= FUNCIÓN PARA INICIALIZAR MAPA CUANDO SE MUESTRA EL PASO 2 =========
+  function initMapWhenNeeded() {
+    if (!mapInitialized) {
+      console.log("Inicializando mapa en demanda...");
+      setTimeout(() => {
+        initMap();
+        // Forzar redimensionamiento después de la inicialización
+        if (map) {
+          setTimeout(() => {
+            map.invalidateSize();
+          }, 300);
+        }
+      }, 100);
+    } else if (map) {
+      // Si el mapa ya está inicializado, forzar redimensionamiento
+      setTimeout(() => {
+        map.invalidateSize();
+      }, 100);
+    }
+  }
+
+  // ========= FUNCIÓN MEJORADA DE ACTUALIZACIÓN DE CONFIRMACIÓN =========
+  function updateConfirmation() {
+    // Información del Dron
+    document.getElementById('confirmModel').textContent = document.getElementById('droneModel').value || 'No especificado';
+    document.getElementById('confirmSerial').textContent = document.getElementById('droneSerial').value || 'No especificado';
+    document.getElementById('confirmType').textContent = getDroneTypeText(selectedDroneType);
+    document.getElementById('confirmWeight').textContent = document.getElementById('droneWeight').value ? document.getElementById('droneWeight').value + ' kg' : 'No especificado';
+
+    // Detalles del Vuelo
+    const flightDate = document.getElementById('flightDate').value;
+    const startTime = document.getElementById('startTime').value;
+    const endTime = document.getElementById('endTime').value;
+    const purpose = document.getElementById('flightPurpose').value;
+
+    document.getElementById('confirmDate').textContent = flightDate ? formatDate(flightDate) : 'No especificada';
+    document.getElementById('confirmTime').textContent = startTime && endTime ? `${startTime} - ${endTime}` : 'No especificado';
+    document.getElementById('confirmPurpose').textContent = purpose || 'No especificado';
+
+    // Información del Área
+    if (drawnPolygon) {
+      const area = calculatePolygonArea();
+      const points = getPolygonCoordinates();
+      document.getElementById('confirmAreaStatus').textContent = 'Definida ✓';
+      document.getElementById('confirmAreaStatus').style.color = 'var(--success)';
+      document.getElementById('confirmPoints').textContent = points ? points.length + ' puntos' : '0 puntos';
+      document.getElementById('confirmArea').textContent = area + ' hectáreas';
+      
+      window.polygonData = {
+        coordinates: points,
+        area: area
+      };
+    } else {
+      document.getElementById('confirmAreaStatus').textContent = 'No definida';
+      document.getElementById('confirmAreaStatus').style.color = 'var(--warning)';
+      document.getElementById('confirmPoints').textContent = '0 puntos';
+      document.getElementById('confirmArea').textContent = '0 hectáreas';
+      window.polygonData = null;
+    }
+
+    // Información del Operador
+    if (currentUser) {
+      document.getElementById('confirmOperator').textContent = currentUser.name;
+      document.getElementById('confirmEmail').textContent = currentUser.email;
+      document.getElementById('confirmId').textContent = currentUser.idNumber;
+    }
+  }
+
+  // Función para formatear fecha
+  function formatDate(dateString) {
+    const date = new Date(dateString);
+    return date.toLocaleDateString('es-ES', {
+      day: '2-digit',
+      month: '2-digit',
+      year: 'numeric'
+    });
+  }
+
+  // Función para obtener texto del tipo de dron
+  function getDroneTypeText(type) {
+    const types = {
+      'commercial': 'Comercial',
+      'delivery': 'Delivery',
+      'surveillance': 'Vigilancia',
+      'recreational': 'Recreativo'
+    };
+    return types[type] || 'No seleccionado';
+  }
+
+  // ========= MODIFICACIONES A LAS FUNCIONES EXISTENTES =========
+  
+  // Modificar la función showStep para inicializar el mapa cuando se muestra el paso 2
+  async function showStep(step) {
+    document.querySelectorAll('.form-step').forEach(el => {
+      el.classList.remove('active');
+    });
+    document.getElementById(`step${step}`).classList.add('active');
+    currentStep = step;
+    
+    // Si es el paso 2, inicializar el mapa
+    if (step === 2) {
+      setTimeout(() => {
+        initMapWhenNeeded();
+      }, 300);
+    }
+    
+    // Si es el paso 3, actualizar la confirmación
+    if (step === 3) {
+      updateConfirmation();
+    }
+    
+    // Actualizar indicador de pasos
+    document.querySelectorAll('.step').forEach((stepEl, index) => {
+      stepEl.classList.remove('active', 'completed');
+      if (index + 1 === step) {
+        stepEl.classList.add('active');
+      } else if (index + 1 < step) {
+        stepEl.classList.add('completed');
+        stepEl.innerHTML = '<i class="fas fa-check"></i>';
+      }
+    });
+  }
+
+  // Modificar validateStep para validar el polígono en el paso 2
+  async function validateStep(step) {
+    let isValid = true;
+    let errorMessage = '';
+    
+    if (step === 1) {
+      const model = document.getElementById('droneModel').value;
+      
+      if (!model) {
+        errorMessage = 'Por favor ingresa el modelo del dron';
+        isValid = false;
+      }
+      
+      if (!selectedDroneType) {
+        errorMessage = errorMessage ? 'Completa todos los campos requeridos' : 'Por favor selecciona el tipo de operación';
+        isValid = false;
+      }
+    }
+    
+    if (step === 2) {
+      // Validar que se haya definido un polígono
+      if (!drawnPolygon) {
+        errorMessage = 'Por favor define el área de vuelo dibujando un polígono en el mapa';
+        isValid = false;
+      }
+      
+      const flightDate = document.getElementById('flightDate').value;
+      if (!flightDate) {
+        errorMessage = errorMessage ? 'Completa todos los campos requeridos' : 'Por favor selecciona la fecha del vuelo';
+        isValid = false;
+      }
+    }
+    
+    if (!isValid) {
+      await showMobileAlert('Campos incompletos', errorMessage, 'warning');
+    }
+    
+    return isValid;
+  }
+
+  // Modificar resetForm para limpiar el mapa
+  function resetForm() {
+    document.querySelectorAll('#formContainer input, #formContainer select, #formContainer textarea').forEach(el => {
+      el.value = '';
+    });
+    document.querySelectorAll('.drone-type').forEach(el => {
+      el.classList.remove('selected');
+    });
+    selectedDroneType = '';
+    currentStep = 1;
+    
+    // Limpiar mapa
+    if (mapInitialized) {
+      clearPolygon();
+    }
+  }
+
+  // ========= SISTEMA DE ALERTAS MÓVILES =========
+  function showMobileAlert(title, message, type = 'info', confirmText = 'Aceptar', cancelText = null) {
+    return new Promise((resolve) => {
+      // Crear overlay
+      const overlay = document.createElement('div');
+      overlay.className = 'alert-overlay';
+      
+      // Crear alerta
+      const alert = document.createElement('div');
+      alert.className = 'mobile-alert';
+      
+      // Icono según el tipo usando Font Awesome
+      let icon = 'fas fa-info-circle';
+      let iconClass = 'info';
+      
+      switch(type) {
+        case 'error':
+          icon = 'fas fa-exclamation-circle';
+          iconClass = 'error';
+          break;
+        case 'warning':
+          icon = 'fas fa-exclamation-triangle';
+          iconClass = 'warning';
+          break;
+        case 'success':
+          icon = 'fas fa-check-circle';
+          iconClass = 'success';
+          break;
+        case 'info':
+        default:
+          icon = 'fas fa-info-circle';
+          iconClass = 'info';
+      }
+      
+      alert.innerHTML = `
+        <div class="alert-icon ${iconClass}">
+          <i class="${icon}"></i>
+        </div>
+        <div class="alert-title">${title}</div>
+        <div class="alert-message">${message}</div>
+        <div class="alert-actions">
+          ${cancelText ? 
+            `<button class="alert-btn alert-btn-secondary" onclick="closeAlert(false)">
+              <i class="fas fa-times"></i> ${cancelText}
+            </button>` : 
+            ''
+          }
+          <button class="alert-btn alert-btn-primary" onclick="closeAlert(true)">
+            <i class="fas fa-check"></i> ${confirmText}
+          </button>
+        </div>
+      `;
+      
+      // Agregar al documento
+      document.body.appendChild(overlay);
+      document.body.appendChild(alert);
+      
+      // Guardar referencia para cerrar
+      window.currentAlert = {
+        element: alert,
+        overlay: overlay,
+        resolve: resolve
+      };
+    });
+  }
+
+  function closeAlert(result) {
+    if (window.currentAlert) {
+      document.body.removeChild(window.currentAlert.element);
+      document.body.removeChild(window.currentAlert.overlay);
+      window.currentAlert.resolve(result);
+      window.currentAlert = null;
+    }
+  }
+
+  // ========= SISTEMA DE AUTENTICACIÓN =========
+  let currentUser = null;
+  let currentStep = 1;
+  let selectedDroneType = '';
+
+  // Base de datos simulada de usuarios
+  const users = [
+    {
+      id: 1,
+      name: "Operador Demo",
+      email: "operador@utmvalle.com",
+      password: "drone123",
+      phone: "+57 300 123 4567",
+      idNumber: "123456789"
+    },
+    {
+      id: 2,
+      name: "Empresa Logística",
+      email: "logistica@empresa.com",
+      password: "delivery2024",
+      phone: "+57 310 987 6543",
+      idNumber: "987654321"
+    },
+    {
+      id: 3,
+      name: "Administrador UTM",
+      email: "admin@utmvalle.com",
+      password: "utm2024",
+      phone: "+57 320 555 8888",
+      idNumber: "555888999"
+    }
+  ];
+
+  // ========= FUNCIONES DE AUTENTICACIÓN =========
+  function showLogin() {
+    document.querySelectorAll('.auth-step').forEach(step => {
+      step.classList.remove('active');
+    });
+    document.getElementById('loginStep').classList.add('active');
+    clearErrors();
+  }
+
+  function showRegister() {
+    document.querySelectorAll('.auth-step').forEach(step => {
+      step.classList.remove('active');
+    });
+    document.getElementById('registerStep').classList.add('active');
+    clearErrors();
+  }
+
+  function showDemoAccounts() {
+    document.querySelectorAll('.auth-step').forEach(step => {
+      step.classList.remove('active');
+    });
+    document.getElementById('demoStep').classList.add('active');
+  }
+
+  async function login() {
+    const email = document.getElementById('loginEmail').value;
+    const password = document.getElementById('loginPassword').value;
+    
+    clearErrors();
+    
+    if (!email) {
+      showError('loginEmailError', 'El email es requerido');
+      await showMobileAlert('Campo requerido', 'Por favor ingresa tu email', 'warning');
+      return;
+    }
+    
+    if (!password) {
+      showError('loginPasswordError', 'La contraseña es requerida');
+      await showMobileAlert('Campo requerido', 'Por favor ingresa tu contraseña', 'warning');
+      return;
+    }
+    
+    const user = users.find(u => u.email === email && u.password === password);
+    
+    if (user) {
+      currentUser = user;
+      await showMobileAlert('¡Bienvenido!', `Hola ${user.name}`, 'success');
+      showApplication();
+    } else {
+      showError('loginPasswordError', 'Email o contraseña incorrectos');
+      await showMobileAlert('Error de acceso', 'Email o contraseña incorrectos', 'error');
+    }
+  }
+
+  async function register() {
+    const name = document.getElementById('regName').value;
+    const email = document.getElementById('regEmail').value;
+    const phone = document.getElementById('regPhone').value;
+    const idNumber = document.getElementById('regId').value;
+    const password = document.getElementById('regPassword').value;
+    const confirmPassword = document.getElementById('regConfirmPassword').value;
+    
+    clearErrors();
+    
+    // Validaciones
+    if (!name) {
+      showError('regNameError', 'El nombre es requerido');
+      await showMobileAlert('Campo requerido', 'Por favor ingresa tu nombre completo', 'warning');
+      return;
+    }
+    
+    if (!email || !email.includes('@')) {
+      showError('regEmailError', 'Email válido requerido');
+      await showMobileAlert('Email inválido', 'Por favor ingresa un email válido', 'warning');
+      return;
+    }
+    
+    if (users.find(u => u.email === email)) {
+      showError('regEmailError', 'Este email ya está registrado');
+      await showMobileAlert('Email existente', 'Este email ya está registrado en el sistema', 'warning');
+      return;
+    }
+    
+    if (!phone) {
+      showError('regPhoneError', 'El teléfono es requerido');
+      await showMobileAlert('Campo requerido', 'Por favor ingresa tu número de teléfono', 'warning');
+      return;
+    }
+    
+    if (!idNumber) {
+      showError('regIdError', 'La identificación es requerida');
+      await showMobileAlert('Campo requerido', 'Por favor ingresa tu número de identificación', 'warning');
+      return;
+    }
+    
+    if (!password || password.length < 6) {
+      showError('regPasswordError', 'La contraseña debe tener al menos 6 caracteres');
+      await showMobileAlert('Contraseña débil', 'La contraseña debe tener al menos 6 caracteres', 'warning');
+      return;
+    }
+    
+    if (password !== confirmPassword) {
+      showError('regConfirmPasswordError', 'Las contraseñas no coinciden');
+      await showMobileAlert('Contraseñas no coinciden', 'Las contraseñas ingresadas no son iguales', 'warning');
+      return;
+    }
+    
+    // Registrar nuevo usuario
+    const newUser = {
+      id: users.length + 1,
+      name: name,
+      email: email,
+      password: password,
+      phone: phone,
+      idNumber: idNumber
+    };
+    
+    users.push(newUser);
+    currentUser = newUser;
+    await showMobileAlert('¡Cuenta creada!', `Bienvenido ${name}`, 'success');
+    showApplication();
+  }
+
+  async function logout() {
+    const confirm = await showMobileAlert(
+      'Cerrar sesión', 
+      '¿Estás seguro de que quieres cerrar sesión?', 
+      'warning', 
+      'Sí, cerrar', 
+      'Cancelar'
+    );
+    
+    if (confirm) {
+      currentUser = null;
+      document.getElementById('authContainer').style.display = 'block';
+      document.getElementById('formContainer').style.display = 'none';
+      showLogin();
+      resetForm();
+    }
+  }
+
+  function showApplication() {
+    document.getElementById('authContainer').style.display = 'none';
+    document.getElementById('formContainer').style.display = 'block';
+    document.getElementById('userName').textContent = currentUser.name;
+    showStep(1);
+  }
+
+  function clearErrors() {
+    document.querySelectorAll('.error-message').forEach(error => {
+      error.style.display = 'none';
+    });
+  }
+
+  function showError(elementId, message) {
+    const errorElement = document.getElementById(elementId);
+    errorElement.textContent = message;
+    errorElement.style.display = 'block';
+  }
+
+  // ========= LÓGICA DEL FORMULARIO =========
+  async function nextStep(step) {
+    if (!await validateStep(currentStep)) return;
+    showStep(step);
+  }
+
+  function prevStep(step) {
+    if (step < 1) step = 1;
+    showStep(step);
+  }
+
+  function selectDroneType(type) {
+    selectedDroneType = type;
+    document.querySelectorAll('.drone-type').forEach(el => {
+      el.classList.remove('selected');
+    });
+    event.currentTarget.classList.add('selected');
+  }
+
+  async function submitFlightRequest() {
+    // Simular envío de solicitud
+    const requestNumber = 'UTM-' + Math.random().toString(36).substr(2, 9).toUpperCase();
+    document.getElementById('requestNumber').textContent = requestNumber;
+    
+    await showMobileAlert(
+      '¡Solicitud enviada!', 
+      `Tu solicitud ${requestNumber} ha sido registrada exitosamente. Recibirás una confirmación por correo.`,
+      'success'
+    );
+    
+    showStep(4);
+  }
+
+  function newRequest() {
+    resetForm();
+    showStep(1);
+  }
+
+  // ========= CONFIGURACIÓN DEL SIMULADOR =========
+  const DURATION = 5000;
+  let timer = null, playing = true;
+
+  function autoplay(on){
+    const btn = document.getElementById('play');
+    if(on){
+      if(timer) return;
+      btn.textContent = '⏸︎ Pausa';
+      timer = setInterval(nextSlide, DURATION);
+    }else{
+      clearInterval(timer); timer = null;
+      btn.textContent = '▶︎ Auto';
+    }
+  }
+
+  function nextSlide(){
+    if (currentUser) {
+      // Si está logueado, navegar entre pasos del formulario
+      nextStep(currentStep + 1);
+      if(currentStep > 4) {
+        currentStep = 1;
+        showStep(1);
+      }
+    } else {
+      // Si no está logueado, alternar entre login y register
+      const currentAuth = document.querySelector('.auth-step.active').id;
+      if (currentAuth === 'loginStep') {
+        showRegister();
+      } else {
+        showLogin();
+      }
+    }
+  }
+
+  // Controles
+  document.getElementById('next').onclick = nextSlide;
+  document.getElementById('prev').onclick = () => {
+    if (currentUser) {
+      prevStep(currentStep - 1);
+    } else {
+      showLogin();
+    }
+  };
+  document.getElementById('play').onclick = () => { playing = !playing; autoplay(playing); };
+
+  // Teclado
+  window.addEventListener('keydown', (e)=>{
+    if(e.key === 'ArrowRight') nextSlide();
+    else if(e.key === 'ArrowLeft') {
+      if (currentUser) {
+        prevStep(currentStep - 1);
+      } else {
+        showLogin();
+      }
+    }
+    else if(e.code === 'Space'){ e.preventDefault(); playing = !playing; autoplay(playing); }
+  });
+
+  // Swipe táctil
+  (function enableSwipe(el){
+    let x0 = null;
+    el.addEventListener('touchstart', e => x0 = e.touches[0].clientX, {passive:true});
+    el.addEventListener('touchend', e => {
+      if(x0==null) return;
+      const dx = e.changedTouches[0].clientX - x0;
+      if(Math.abs(dx) > 30) (dx<0 ? nextSlide() : (currentUser ? prevStep(currentStep - 1) : showLogin()));
+      x0 = null;
+    }, {passive:true});
+  })(screen);
+
+  // Escalado responsivo
+  function rescale(){
+    const phoneW = (390 + 14*2);
+    const phoneH = (844 + 14*2);
+    const margin = 80;
+    const scale = Math.min(
+      (window.innerWidth - margin) / phoneW,
+      (window.innerHeight - margin) / (phoneH + 120)
+    );
+    document.getElementById('scaler').style.transform = `scale(${Math.max(0.2, scale)})`;
+  }
+  window.addEventListener('resize', rescale);
+  rescale();
+
+  // Inicializar
+  document.getElementById('flightDate').min = new Date().toISOString().split('T')[0];
+  document.getElementById('loginEmail').value = 'operador@utmvalle.com';
+  document.getElementById('loginPassword').value = 'drone123';
+  autoplay(true);
+
+  
+  function loadCustomImage() {
+   
+    const imageUrl = 'https://tse4.mm.bing.net/th/id/OIP.4-5LyB8h6BpfLblZ0_WiDAHaHa?cb=12&rs=1&pid=ImgDetMain&o=7&rm=3'; 
+    
+    if (imageUrl) {
+      const logoPlaceholder = document.querySelector('.logo-placeholder');
+      if (logoPlaceholder) {
+        logoPlaceholder.innerHTML = `<img src="${imageUrl}" class="logo-image" alt="Logo UTM">`;
+      }
+    }
+  }
+
+   document.addEventListener('contextmenu', function (e) {
+    e.preventDefault();
+  });
+
+  // Opcional: bloquear clic secundario y medio
+  document.addEventListener('mousedown', function (e) {
+    if (e.button === 1 || e.button === 2) e.preventDefault();
+  });
+
+  // Llamar a la función para cargar imagen personalizada
+  // loadCustomImage();
+</script>
+</body>
+</html>
